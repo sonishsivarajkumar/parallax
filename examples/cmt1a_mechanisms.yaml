@@ -30,4 +30,4 @@ criteria_overrides:
 run:
   depth_budget: 12
   shortlist_size: 3
-  sources: [europepmc, opentargets, gnomad]   # "internal" is added automatically
+  sources: [europepmc, targetprofile, gnomad, gtex, knowledge]   # "internal" is added automatically

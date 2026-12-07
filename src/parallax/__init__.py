@@ -4,7 +4,7 @@ from parallax.engine import Engine
 from parallax.models import Candidate, Criterion, Evidence, Question, Run, RunConfig
 from parallax.playbooks import load_question, question_from_dict
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "Candidate",

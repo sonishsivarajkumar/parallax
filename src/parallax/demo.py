@@ -52,22 +52,19 @@ class SyntheticCorpus(Source):
     name = "illustrative"
     description = "Synthetic illustrative corpus (not real data)."
 
-    def __init__(self, seed: int = 11) -> None:
+    def __init__(self, seed: int = 11, candidates: list[str] | None = None) -> None:
         self.seed = seed
+        self.candidates = sorted(candidates or [*CANDIDATES, LATE_ADDITION], key=len, reverse=True)
 
-    def _profile(self, candidate: str) -> float:
+    def profile(self, candidate: str) -> float:
+        """Hidden ground truth: probability that a record about the candidate is favourable."""
         rng = random.Random(zlib.crc32(f"{self.seed}:{candidate}".encode()))
         return rng.uniform(0.15, 0.9)
 
+    _profile = profile
+
     def search(self, query: str, limit: int = 5) -> list[Document]:
-        cand = next(
-            (
-                c
-                for c in sorted([*CANDIDATES, LATE_ADDITION], key=len, reverse=True)
-                if c.lower() in query.lower()
-            ),
-            None,
-        )
+        cand = next((c for c in self.candidates if c.lower() in query.lower()), None)
         if cand is None:
             return []
         p = self._profile(cand)

@@ -4,7 +4,7 @@ install:
 	pip install -e ".[anthropic]"
 
 dev:
-	pip install -e ".[dev,anthropic]"
+	pip install -e ".[dev,anthropic,mcp]"
 	pre-commit install || true
 
 test:

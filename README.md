@@ -11,7 +11,7 @@ Parallax investigates *hundreds* of possibilities in breadth **and** depth, weig
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-261230.svg)](https://github.com/astral-sh/ruff)
 
-[Quickstart](#quickstart) · [How it works](#how-it-works) · [Playbooks](docs/playbooks.md) · [Connectors](docs/connectors.md) · [Deployment](docs/deployment.md) · [Architecture](docs/architecture.md)
+[Quickstart](#quickstart) · [How it works](#how-it-works) · [Evaluation](docs/evaluation.md) · [Playbooks](docs/playbooks.md) · [Connectors](docs/connectors.md) · [Agents (MCP)](docs/mcp.md) · [Deployment](docs/deployment.md) · [Architecture](docs/architecture.md)
 
 </div>
 
@@ -35,19 +35,24 @@ Human experts go **deep on a few** options. General-purpose chat assistants go *
 | 📏 **Uncertainty you can see** | Every score is an estimate *with a range*. Ranking is Monte-Carlo over those ranges, so you get **P(shortlist)** and a rank interval, not false precision. |
 | 🧭 **Your criteria, your weights** | Six built-in playbooks (indication selection, target prioritisation, safety triage, clinical strategy, due diligence, portfolio) or define your own in YAML. |
 | 🔒 **Your data stays yours** | Bring internal tables, DE results and notes; they are searched locally. Run fully offline, or with Claude via the Anthropic API, Amazon Bedrock or Google Vertex AI inside your own cloud account. |
-| 🧾 **Inspectable workspace** | A shared web workspace with versioned runs, side-by-side comparison, a reasoning trace for every score, team notes, and one-click Markdown decision memos. |
+| 🧾 **Inspectable workspace** | A shared web workspace with versioned runs, side-by-side comparison, a reasoning trace for every score, threaded per-criterion discussion, and one-click Markdown decision memos. |
+| 🎚️ **What-if analysis** | Move criterion weights and watch the shortlist re-rank instantly from the same evidence; save any scenario as a new version. |
+| 🧠 **Knowledge that compounds** | Every run feeds a persistent knowledge base; later questions reuse what earlier ones established, with original citations. |
+| 📊 **Measured, not asserted** | `parallax eval` scores configurations against benchmarks with known answers (P@k, AP, nDCG, calibration). |
+| 🤖 **Agent-ready** | A Model Context Protocol server lets Claude and other agents query rankings, evidence and what-ifs. |
+| 👥 **Team-ready** | Token auth with viewer / editor / admin roles. |
 | 🧪 **Honest baselines** | A deterministic offline mode runs the full pipeline with no keys, which is useful for CI and air-gapped evaluation, and as a baseline to measure what the model adds. |
 
 ## Quickstart
 
 ```bash
-pip install "parallax-reasoning[anthropic] @ git+https://github.com/sonishsivarajkumar/parallax"
+pip install "parallax-reasoning[anthropic,mcp] @ git+https://github.com/sonishsivarajkumar/parallax"
 parallax demo          # seeds an illustrative workspace and opens http://127.0.0.1:8765
 ```
 
 The demo is **offline and synthetic**: it runs the real engine over a generated corpus so you can explore the workspace without keys or network.
 
-Run a real question against public evidence (Europe PMC, ClinicalTrials.gov, Open Targets, gnomAD):
+Run a real question against public evidence (Europe PMC, ClinicalTrials.gov, Open Targets, gnomAD, GTEx, openFDA, ...):
 
 ```bash
 parallax init indication_selection -o question.yaml   # edit it
@@ -119,8 +124,33 @@ Details: [docs/architecture.md](docs/architecture.md).
 - **Ranking**: every candidate × criterion with labelled levels, estimates and range bars, overall score range, P(shortlist), for/against tallies, decision.
 - **Candidate drawer**: per-criterion scales, rationale, supporting and conflicting evidence with links, risks, suggested experiments, the full reasoning trace, and team notes.
 - **Compare**: radar plot of selected candidates, with the pessimistic bound dashed.
+- **What-if**: weight sliders re-rank the candidates live; save a scenario as a new version.
 - **Versions**: re-run a question and see who moved and why.
+- **Knowledge**: everything the workspace has learned, per entity, across all questions.
+- **Discussion**: threaded comments on any candidate or individual score.
 - **Export memo**: a Markdown decision memo with citations.
+
+Multi-user: `parallax users add alice --role editor` and `parallax serve --auth` (see [deployment](docs/deployment.md)).
+
+## Does the search strategy matter? (evaluation)
+
+`parallax eval --synthetic` runs a hidden-ground-truth benchmark offline, and it runs in CI:
+
+| Variant | P@4 | AP | Brier ↓ | Evidence |
+|---|---|---|---|---|
+| breadth only | 0.667 | 0.741 | 0.115 | 357 |
+| + depth budget 32, round-robin | 0.833 | 0.901 | 0.079 | 545 |
+| **+ depth budget 32, UCB (default)** | **0.875** | **0.910** | **0.073** | 514 |
+
+Depth helps, and uncertainty-directed allocation beats even spreading while gathering less evidence. Bring your own retrospective benchmarks: [docs/evaluation.md](docs/evaluation.md).
+
+## Agents (MCP)
+
+```bash
+parallax mcp --db parallax.db --read-only     # or: claude mcp add parallax -- parallax mcp --db parallax.db
+```
+
+Tools include `get_ranking`, `get_candidate`, `search_knowledge`, `what_if`, `add_note` and `run_question`. See [docs/mcp.md](docs/mcp.md).
 
 ## Use cases
 
@@ -162,12 +192,23 @@ for r in run.ranking[:5]:
 
 ## Roadmap
 
-- [ ] More connectors: ChEMBL, UniProt, GTEx/HPA expression, DepMap, FDA labels/FAERS, patents
-- [ ] Evaluation harness with retrospective benchmarks (e.g. predicting later clinical outcomes)
-- [ ] Persistent cross-question knowledge graph
-- [ ] Multi-user auth and roles for the workspace; comment threads per score
-- [ ] Interactive re-weighting and what-if analysis in the UI
-- [ ] Model Context Protocol server so agents can query workspaces
+Done in v0.2:
+
+- [x] More connectors: ChEMBL, UniProt, GTEx, openFDA labels + FAERS, Open Targets target dossier (incl. DepMap essentiality, safety, tractability)
+- [x] Evaluation harness, retrospective-benchmark format and a synthetic hidden-truth benchmark
+- [x] Persistent cross-question knowledge base, reusable as an evidence source
+- [x] Token auth with viewer / editor / admin roles; threaded comments per score
+- [x] Interactive what-if re-weighting, savable as versions
+- [x] Model Context Protocol server
+
+Next:
+
+- [ ] Curated public retrospective benchmark (with leakage-controlled, dated evidence snapshots)
+- [ ] Knowledge *graph* relations (target-disease-drug edges) on top of the evidence store
+- [ ] OIDC single sign-on; per-project permissions
+- [ ] HPA protein expression, patents (keyed APIs), DepMap dependency profiles per lineage
+- [ ] Streaming run progress in the UI; launching runs from the UI
+- [ ] Multi-model reviewer panel (independent challenge passes)
 
 Contributions are very welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 

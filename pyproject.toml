@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "parallax-reasoning"
-version = "0.1.0"
+version = "0.2.0"
 description = "Open-source scientific reasoning engine for high-stakes R&D decisions: breadth-and-depth evidence search, uncertainty-aware scoring, and an inspectable shared workspace."
 readme = "README.md"
 license = "Apache-2.0"
@@ -39,8 +39,9 @@ dependencies = [
 anthropic = ["anthropic>=0.75"]
 bedrock = ["anthropic[bedrock]>=0.75"]
 vertex = ["anthropic[vertex]>=0.75"]
+mcp = ["mcp>=2.3,<3"]
 dev = ["pytest>=8", "pytest-cov>=5", "respx>=0.21", "ruff>=0.5", "mypy>=1.10", "types-PyYAML"]
-all = ["parallax-reasoning[anthropic]"]
+all = ["parallax-reasoning[anthropic,mcp]"]
 
 [project.scripts]
 parallax = "parallax.cli:app"
@@ -63,6 +64,7 @@ ignore = ["E501", "RUF012"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/parallax/cli.py" = ["B008"]  # typer declares options via defaults
+"src/parallax/server/app.py" = ["B008"]  # FastAPI dependencies via defaults
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

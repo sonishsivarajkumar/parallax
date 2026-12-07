@@ -23,7 +23,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -254,6 +254,9 @@ class RunConfig(BaseModel):
     exploration_weight: float = Field(
         default=1.0, ge=0, description="UCB-style weight on uncertainty when allocating depth"
     )
+    allocation: Literal["ucb", "round_robin"] = Field(
+        default="ucb", description="How the depth budget is spent; round_robin is a baseline"
+    )
     challenge_top_k: int = Field(default=3, ge=0)
     monte_carlo_samples: int = Field(default=2000, ge=100)
     seed: int = 7
@@ -321,6 +324,35 @@ class Note(BaseModel):
     run_id: str
     candidate_id: str | None = None
     criterion_id: str | None = None
+    parent_id: str | None = None  # reply-to, for threaded discussion
     author: str = "anonymous"
     body: str
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class Role(str, Enum):
+    viewer = "viewer"  # read everything
+    editor = "editor"  # + notes, runs, what-if versions
+    admin = "admin"  # + user management
+
+    def allows(self, needed: Role) -> bool:
+        order = [Role.viewer, Role.editor, Role.admin]
+        return order.index(self) >= order.index(needed)
+
+
+class User(BaseModel):
+    id: str = Field(default_factory=lambda: new_id("user"))
+    name: str
+    role: Role = Role.viewer
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class KnowledgeEntity(BaseModel):
+    key: str
+    name: str
+    evidence_count: int = 0
+    supporting: int = 0
+    conflicting: int = 0
+    runs: int = 0
+    projects: list[str] = Field(default_factory=list)
+    last_seen: str = ""

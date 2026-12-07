@@ -23,10 +23,27 @@ docker compose up --build      # http://localhost:8765, data in ./data
 - **The LLM provider** receives the framed question, candidate descriptions and the snippets selected for each extraction or scoring call, including snippets from internal data.
 - **Internal files** are never uploaded wholesale. Citations reference them as `dataset#row` and never include local paths.
 
+## Users, roles and tokens
+
+```bash
+parallax users add alice --role admin      # prints an API token once; store it in your secret manager
+parallax users add bob --role editor
+parallax users add carol                   # viewer by default
+parallax serve --auth --host 0.0.0.0
+```
+
+| Role | Can |
+|---|---|
+| `viewer` | Read everything, explore what-ifs, search the knowledge base |
+| `editor` | + post notes and replies, launch runs, save what-if versions |
+| `admin` | + manage users (`/api/users`) |
+
+Tokens are stored only as SHA-256 hashes. The UI asks for a token and keeps it in the browser's local storage; API clients send `Authorization: Bearer <token>`. With `--auth`, note authors are always the authenticated user.
+
 ## Hardening checklist
 
-- Put the workspace behind your SSO reverse proxy (OAuth2 Proxy, Azure App Proxy, …); the built-in server has no authentication.
-- Run with `--no-allow-runs` for read-only review deployments.
+- Use `--auth`, and terminate TLS at your reverse proxy. For single sign-on, put the workspace behind your SSO proxy (OAuth2 Proxy, Azure App Proxy, …) and issue per-team tokens.
+- Run with `--no-allow-runs` for review-only deployments, and `parallax mcp --read-only` for agent access.
 - Back up the `.db` file; runs are immutable JSON documents and versions are append-only.
 - Mirror public sources (Europe PMC, Open Targets releases) for reproducibility, and pin `PARALLAX_CACHE` per project.
 - Log provider usage with your cloud provider's native tooling.

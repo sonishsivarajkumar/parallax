@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[dev,mcp]"
       - run: ruff check src tests
       - run: ruff format --check src tests
       - run: mypy src
@@ -33,10 +33,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "${{ matrix.python }}" }
-      - run: pip install -e ".[dev,anthropic]"
+      - run: pip install -e ".[dev,anthropic,mcp]"
       - run: pytest --cov=parallax --cov-report=term-missing
-      - name: Demo smoke test (offline, synthetic)
-        run: parallax demo --no-serve --db /tmp/demo.db
+      - name: Demo + benchmark smoke test (offline, synthetic)
+        run: |
+          parallax demo --no-serve --db /tmp/demo.db
+          parallax eval --synthetic
 
   docker:
     runs-on: ubuntu-latest

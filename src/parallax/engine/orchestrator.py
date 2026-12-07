@@ -44,10 +44,11 @@ from parallax.models import (
     TraceStep,
     utcnow,
 )
-from parallax.sources import InternalData, OpenTargets, Source
+from parallax.sources import InternalData, OpenTargets, Source, TargetProfile
 
 log = logging.getLogger(__name__)
 EventFn = Callable[[str], None]
+LOCAL_SOURCES = ("internal", "knowledge")
 
 
 class Engine:
@@ -107,17 +108,10 @@ class Engine:
             live = [c for c in run.candidates if not c.pruned and c.depth < max_depth]
             if not live:
                 break
-            # optimistic utility (UCB); repeated depth on one candidate has diminishing returns
-            target = max(
-                live,
-                key=lambda c: (
-                    utility(q, c.scores)
-                    + cfg.exploration_weight
-                    * uncertainty(q, c.scores)
-                    / 2
-                    / (1 + 0.5 * (c.depth - cfg.breadth_rounds))
-                ),
-            )
+            if cfg.allocation == "round_robin":  # baseline: spread the budget evenly
+                target = min(live, key=lambda c: c.depth)
+            else:  # optimistic utility (UCB); repeated depth has diminishing returns
+                target = self._ucb_pick(live, q, cfg)
             crits = sorted(
                 q.criteria,
                 key=lambda k: (
@@ -158,6 +152,19 @@ class Engine:
             "Rank under uncertainty",
             f"{cfg.monte_carlo_samples} Monte-Carlo samples over score ranges. Shortlist: {top}",
             parent=root.id,
+        )
+
+    @staticmethod
+    def _ucb_pick(live: list[Candidate], q: Any, cfg: Any) -> Candidate:
+        return max(
+            live,
+            key=lambda c: (
+                utility(q, c.scores)
+                + cfg.exploration_weight
+                * uncertainty(q, c.scores)
+                / 2
+                / (1 + 0.5 * (c.depth - cfg.breadth_rounds))
+            ),
         )
 
     # ------------------------------------------------------------------ stages
@@ -219,6 +226,8 @@ class Engine:
             return ot.diseases_for_target(query, limit)
         if kind == "opentargets.targets_for_disease":
             return ot.targets_for_disease(query, limit)
+        if kind == "opentargets.drugs_for_target":
+            return TargetProfile().drugs_for_target(query, limit)
         raise ValueError(f"unknown candidate generator {kind!r}")
 
     def _investigate(
@@ -264,6 +273,15 @@ class Engine:
                     run, cand, pq.query, pq.source, pq.criterion_id, parent, StepKind.search
                 )
             )
+        # Local sources (the team's own data, the workspace's prior knowledge) are cheap and
+        # private, so they are always consulted, whatever the planner chose.
+        planned = {pq.source for pq in plan.queries}
+        for name in LOCAL_SOURCES:
+            if name in self.sources and name not in planned:
+                query = f"{q.focus} {cand.name}".strip()
+                found += len(
+                    self._search_and_extract(run, cand, query, name, None, parent, StepKind.search)
+                )
         cand.depth += 1
         return found
 
