@@ -20,4 +20,4 @@ run:
   depth_budget: 6
   shortlist_size: 4
   docs_per_query: 4
-  sources: [europepmc, clinicaltrials, opentargets, gnomad]
+  sources: [europepmc, clinicaltrials, opentargets, gnomad, gtex, knowledge]

@@ -7,7 +7,17 @@
 | `clinicaltrials` | ClinicalTrials.gov API v2 | Competition, precedent, *why trials stopped* | none |
 | `opentargets` | Open Targets Platform GraphQL | Target–disease associations, entity descriptions; **candidate generators** | none |
 | `gnomad` | gnomAD GraphQL | LoF / missense constraint (pLI, LOEUF) for genes in the query | none |
+| `targetprofile` | Open Targets target dossier | UniProt function, tractability, safety liabilities, DepMap essentiality, mouse phenotypes, clinical-stage drugs (one citable document per section) | none |
+| `gtex` | GTEx API v2 | Normal-tissue expression (median TPM), tissue specificity | none |
+| `openfda` | openFDA | FDA labels (boxed warnings, indications) and FAERS adverse-event counts | optional `OPENFDA_API_KEY` |
+| `chembl` | ChEMBL REST | Drug mechanism of action, targets, max phase, ATC | none |
+| `uniprot` | UniProtKB REST | Reviewed protein function, disease and tissue annotations | none |
 | `internal` | Local CSV/TSV/Markdown/text | Your own data, BM25-searched locally | n/a |
+| `knowledge` | This workspace | Evidence established by earlier runs, with original citations (synthetic demo data excluded) | n/a |
+
+Gene-centric connectors (`targetprofile`, `gtex`, `gnomad`, `uniprot`) act on gene symbols in the query; drug-centric ones (`openfda`, `chembl`) on drug names.
+
+> Availability note: ChEMBL's REST API has intermittent 5xx errors. The connector degrades gracefully (no documents, a trace note) and `targetprofile` covers drug mechanisms through Open Targets. Patent and DepMap-specific connectors are not included: there is no keyless public API for patents, and DepMap essentiality is surfaced through `targetprofile`.
 
 All HTTP connectors share an on-disk cache (`$PARALLAX_CACHE`, default `~/.cache/parallax`), retry transient errors with backoff and throttle politely per source.
 
@@ -17,6 +27,7 @@ All HTTP connectors share an on-disk cache (`$PARALLAX_CACHE`, default `~/.cache
 generators:
   - {kind: opentargets.diseases_for_target, query: TREM2, limit: 40}   # indication selection
   - {kind: opentargets.targets_for_disease, query: "Alzheimer disease", limit: 40}  # target prioritisation
+  - {kind: opentargets.drugs_for_target, query: PCSK9, limit: 30}                # repositioning / competitive set
 ```
 
 Umbrella ontology terms (therapeutic areas, or terms with many children) are filtered out.

@@ -1,0 +1,34 @@
+# Retrospective benchmark template.
+#
+# Each case is a question you could have asked in the past, plus the candidates that
+# turned out to be right (e.g. later reached Phase 3 / approval, or validated in your lab).
+# Freeze the evidence to what was knowable at the time by mirroring sources, or by using
+# your own snapshots via `internal_data`. Otherwise later publications leak the answer.
+#
+#   parallax eval examples/benchmarks/retrospective_template.yaml --out results.json
+#
+name: my-retrospective-benchmark
+description: Did the engine shortlist the programs that later succeeded?
+k: 5                       # shortlist size used for P@k / R@k / nDCG@k
+
+variants:                  # configurations to compare on identical cases
+  - name: offline-baseline
+    llm: offline
+    run: {depth_budget: 10}
+  - name: claude-depth-30
+    llm: claude
+    run: {depth_budget: 30}
+
+cases:
+  - name: case-1
+    question: ../trem2_indications.yaml   # path relative to this file, or an inline mapping
+    positives:                            # REPLACE with your verified outcome labels
+      - "<candidate name that turned out to be right>"
+  - name: case-2
+    question:
+      playbook: target_prioritization
+      title: "<historical question>"
+      prompt: "<what the team asked at the time>"
+      seed_candidates: ["<A>", "<B>", "<C>"]
+      run: {sources: [europepmc, opentargets]}
+    positives: ["<B>"]

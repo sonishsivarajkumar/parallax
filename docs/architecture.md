@@ -6,12 +6,15 @@ src/parallax/
 ├── engine/
 │   ├── orchestrator.py  # Engine: frame → expand → breadth → depth (UCB) → challenge → rank
 │   ├── scoring.py       # evidence aggregation, utilities, Monte-Carlo ranking under uncertainty
+│   ├── whatif.py        # re-rank under new weights (no new searches); save as a version
 │   ├── prompts.py       # every prompt in one reviewable place
 │   └── schemas.py       # structured-output schemas the LLM fills
 ├── llm/                 # provider-agnostic interface; Claude (API/Bedrock/Vertex) + offline heuristics
 ├── sources/             # evidence connectors with disk cache + polite rate limiting
 ├── playbooks/           # YAML decision frameworks
-├── store.py             # SQLite workspace: projects, versioned runs, notes
+├── store.py             # SQLite workspace: projects, versioned runs, threaded notes, users, knowledge base
+├── evaluation.py        # benchmark harness + metrics + synthetic hidden-truth benchmark
+├── mcp_server.py        # Model Context Protocol server for AI agents
 ├── report.py            # Markdown memo + version comparison
 ├── server/              # FastAPI REST API + zero-build static UI
 ├── demo.py              # synthetic illustrative workspace
@@ -54,6 +57,14 @@ rank: Monte-Carlo over triangular(low, estimate, high) per score
 - **Evidence aggregation** (`evidence_score`): favourability = 5 + 4.5 · Σ(sign·strength) / (Σ strength + 2). The +2 acts as a neutral prior, so thin evidence stays modest. Range half-width = 4 / √(1 + mass) + 1.5 · disagreement + 0.3. Criteria marked `higher_is_worse` are inverted.
 - **Utility**: weighted mean of direction-corrected criterion scores.
 - **Decision thresholds**: P(shortlist) ≥ 0.6 → *pursue*; ≥ 0.15 → *validate*; otherwise *set aside*.
+
+## Knowledge base
+
+Every completed run is indexed into `kb_evidence` (entity → cited claim, stance, strength, source), de-duplicated on (entity, source, identifier, claim). Adding `knowledge` to a run's sources feeds that accumulated evidence back to the extractor, with original citations, so knowledge compounds across questions. Synthetic demo evidence is never reused.
+
+## What-if
+
+`engine/whatif.py` re-runs only the deterministic ranking step with new criterion weights. Evidence and score ranges stay fixed, so a what-if is instant and reproducible, and can be saved as a new version whose trace records the weight change.
 
 ## Extending
 

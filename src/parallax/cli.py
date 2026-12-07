@@ -13,7 +13,7 @@ from rich.table import Table
 from parallax import __version__
 from parallax.engine.orchestrator import Engine
 from parallax.llm import get_llm
-from parallax.models import Run, RunConfig
+from parallax.models import Role, Run, RunConfig
 from parallax.playbooks import list_playbooks, load_playbook, load_question
 from parallax.report import to_markdown
 from parallax.sources import available, build_sources
@@ -122,7 +122,7 @@ def run(
     provider = get_llm(llm)
     engine = Engine(
         provider,
-        build_sources(config.sources),
+        build_sources(config.sources, store),
         on_event=lambda m: console.print(f"[dim]·[/] {m}"),
         max_workers=workers,
         base_dir=question_file.parent.resolve(),
@@ -167,9 +167,17 @@ def serve(
     port: int = 8765,
     llm: str | None = typer.Option(None, help="Provider for runs launched from the API."),
     allow_runs: bool = typer.Option(True, help="Allow launching runs over HTTP."),
+    auth: bool = typer.Option(
+        False, help="Require API tokens (create them with `parallax users add`)."
+    ),
 ) -> None:
     """Serve the shared workspace UI and REST API."""
-    _serve(Store(db), host, port, llm, allow_runs)
+    store = Store(db)
+    if auth and not any(u.role is Role.admin for u in store.list_users()):
+        console.print(
+            "[yellow]--auth is on but no admin exists: run `parallax users add NAME --role admin`[/]"
+        )
+    _serve(store, host, port, llm, allow_runs, auth)
 
 
 @app.command()
@@ -185,18 +193,136 @@ def report(run_id: str, db: str = DB, out: Path | None = None) -> None:
         console.print(md)
 
 
-def _serve(store: Store, host: str, port: int, llm: str | None, allow_runs: bool) -> None:
+def _serve(
+    store: Store, host: str, port: int, llm: str | None, allow_runs: bool, auth: bool = False
+) -> None:
     import uvicorn
 
     from parallax.server.app import create_app
 
     console.print(f"workspace at [bold]http://{host}:{port}[/]")
     uvicorn.run(
-        create_app(store, default_llm=llm, allow_runs=allow_runs),
+        create_app(store, default_llm=llm, allow_runs=allow_runs, auth=auth),
         host=host,
         port=port,
         log_level="warning",
     )
+
+
+# --------------------------------------------------------------------------- users
+users_app = typer.Typer(help="Manage workspace users and API tokens (for `serve --auth`).")
+app.add_typer(users_app, name="users")
+
+
+@users_app.command("add")
+def users_add(
+    name: str, role: Role = typer.Option(Role.viewer, help="viewer | editor | admin"), db: str = DB
+) -> None:
+    """Create a user and print their API token (shown only once)."""
+    user, token = Store(db).add_user(name, role)
+    console.print(f"created [bold]{user.name}[/] ({user.role.value})")
+    console.print(f"token: [bold]{token}[/]  - store it now, it cannot be shown again")
+
+
+@users_app.command("list")
+def users_list(db: str = DB) -> None:
+    """List users."""
+    t = Table("name", "role", "created")
+    for u in Store(db).list_users():
+        t.add_row(u.name, u.role.value, f"{u.created_at:%Y-%m-%d}")
+    console.print(t)
+
+
+@users_app.command("remove")
+def users_remove(name: str, db: str = DB) -> None:
+    """Delete a user (their token stops working immediately)."""
+    if not Store(db).remove_user(name):
+        raise typer.BadParameter(f"no user {name}")
+    console.print(f"removed {name}")
+
+
+# ------------------------------------------------------------------- knowledge base
+kb_app = typer.Typer(help="Query the cross-run knowledge base.")
+app.add_typer(kb_app, name="kb")
+
+
+@kb_app.command("search")
+def kb_search(query: str = typer.Argument(""), db: str = DB, limit: int = 30) -> None:
+    """Entities the workspace has evidence about."""
+    t = Table("entity", "evidence", "for", "against", "runs")
+    for e in Store(db).kb_entities(query, limit):
+        t.add_row(e.name, str(e.evidence_count), str(e.supporting), str(e.conflicting), str(e.runs))
+    console.print(t)
+
+
+@kb_app.command("show")
+def kb_show(entity: str, db: str = DB, limit: int = 30) -> None:
+    """Accumulated evidence about one entity, strongest first."""
+    rows = Store(db).kb_evidence(entity, limit)
+    if not rows:
+        raise typer.BadParameter(f"nothing known about {entity!r}")
+    for r in rows:
+        mark = {"supports": "[green]+[/]", "conflicts": "[red]-[/]"}.get(r["stance"], "~")
+        console.print(f"{mark} {r['claim']} [dim]({r['source']} {r['identifier']})[/]")
+
+
+# ---------------------------------------------------------------------- evaluation
+@app.command("eval")
+def evaluate(
+    benchmark: Path | None = typer.Argument(None, help="Benchmark YAML; omit with --synthetic."),
+    synthetic: bool = typer.Option(
+        False, help="Run the built-in hidden-truth synthetic benchmark."
+    ),
+    out: Path | None = typer.Option(None, help="Write full results as JSON."),
+) -> None:
+    """Score configurations against benchmarks with known answers."""
+    import json
+
+    from parallax.evaluation import load_benchmark, run_benchmark, synthetic_benchmark
+
+    if synthetic:
+        bench, factory = synthetic_benchmark()
+        results = run_benchmark(bench, source_factory=factory)
+    elif benchmark:
+        bench, base = load_benchmark(benchmark)
+        results = run_benchmark(
+            bench, base_dir=base, on_event=lambda m: console.print(f"[dim]·[/] {m}")
+        )
+    else:
+        raise typer.BadParameter("give a benchmark file or --synthetic")
+    metrics = {
+        "precision_at_k": "P@k",
+        "recall_at_k": "R@k",
+        "average_precision": "AP",
+        "ndcg_at_k": "nDCG@k",
+        "reciprocal_rank": "MRR",
+        "brier": "Brier↓",
+        "evidence": "evidence",
+    }
+    t = Table("variant", *metrics.values(), title=f"benchmark: {results['benchmark']}")
+    for name, v in results["variants"].items():
+        t.add_row(name, *(f"{v['mean'].get(m, float('nan')):.3f}" for m in metrics))
+    console.print(t)
+    if out:
+        out.write_text(json.dumps(results, indent=2))
+        console.print(f"results written to {out}")
+
+
+# ----------------------------------------------------------------------------- MCP
+@app.command()
+def mcp(
+    db: str = DB,
+    read_only: bool = typer.Option(False, help="Expose only read tools."),
+    llm: str | None = typer.Option(None, help="Provider for the run_question tool."),
+) -> None:
+    """Serve the workspace to AI agents over the Model Context Protocol (stdio)."""
+    try:
+        from parallax.mcp_server import build_server
+    except ImportError as exc:  # pragma: no cover
+        raise typer.BadParameter(
+            "install the MCP extra: pip install 'parallax-reasoning[mcp]'"
+        ) from exc
+    build_server(Store(db), read_only=read_only, llm=llm).run("stdio")
 
 
 def _print_ranking(run_obj: Run) -> None:

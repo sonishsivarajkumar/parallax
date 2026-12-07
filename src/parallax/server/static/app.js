@@ -3,17 +3,54 @@
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const api = async (path, opts) => {
-  const r = await fetch(path, opts);
+const TOKEN_KEY = "parallax.token";
+const api = async (path, opts = {}) => {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const headers = { ...(opts.headers || {}), ...(token ? { authorization: `Bearer ${token}` } : {}) };
+  const r = await fetch(path, { ...opts, headers });
+  if (r.status === 401) { localStorage.removeItem(TOKEN_KEY); throw Object.assign(new Error("unauthorized"), { status: 401 }); }
   if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
   return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
 };
+const post = (path, body) => api(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const PALETTE = ["#3b4cca", "#14a38b", "#d9573b", "#b7791f", "#8e44ad"];
 
-const state = { projects: [], runs: [], run: null, compare: new Set(), drawerCand: null, evFilter: "all" };
+const state = { projects: [], runs: [], run: null, compare: new Set(), drawerCand: null, evFilter: "all", user: null, replyTo: null, noteCrit: null, weights: {} };
+
+// ------------------------------------------------------------------ auth
+async function signIn() {
+  const health = await api("/api/health");
+  if (!health.auth) { state.user = await api("/api/me"); return; }
+  for (;;) {
+    try { state.user = await api("/api/me"); break; }
+    catch (e) { if (e.status !== 401) throw e; await askToken(); }
+  }
+  $("#who").textContent = `${state.user.name} · ${state.user.role}`;
+  $("#signOut").hidden = false;
+  $("#signOut").onclick = () => { localStorage.removeItem(TOKEN_KEY); location.reload(); };
+}
+function askToken() {
+  return new Promise((resolve) => {
+    const dlg = $("#login");
+    $("#loginForm").onsubmit = (e) => {
+      e.preventDefault();
+      localStorage.setItem(TOKEN_KEY, $("#tokenInput").value.trim());
+      $("#loginErr").textContent = "Checking...";
+      dlg.close();
+      resolve();
+    };
+    if (localStorage.getItem("parallax.tried")) $("#loginErr").textContent = "That token was not accepted.";
+    localStorage.setItem("parallax.tried", "1");
+    dlg.showModal();
+  });
+}
+const canEdit = () => state.user && state.user.role !== "viewer";
 
 // ------------------------------------------------------------------ bootstrap
 async function init() {
+  await signIn();
+  localStorage.removeItem("parallax.tried");
+  document.body.classList.toggle("viewer", !canEdit());
   state.projects = await api("/api/projects");
   const ps = $("#projectSelect");
   ps.innerHTML = state.projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
@@ -39,6 +76,11 @@ async function init() {
     renderEvidence();
   }));
   $("#noteForm").onsubmit = addNote;
+  $("#reportLink").onclick = openMemo;
+  $("#wiReset").onclick = () => { initWhatIf(); };
+  $("#wiSave").onclick = saveWhatIf;
+  $("#wiK").onchange = runWhatIf;
+  $("#kbSearch").oninput = debounce(renderKnowledge, 250);
   $("#noteAuthor").value = localStorage.getItem("parallax.author") || "";
   await loadProject(ps.value, params.get("run"));
 }
@@ -65,6 +107,8 @@ async function loadRun(runId) {
   renderRadar();
   renderVersions();
   renderMethod();
+  initWhatIf();
+  renderKnowledge();
   if (state.run.status === "running" || state.run.status === "pending") pollRun(runId);
 }
 
@@ -100,7 +144,7 @@ function renderHeader() {
   $("#title").textContent = q.title;
   $("#prompt").textContent = q.prompt;
   $("#illustrative").hidden = !r.illustrative;
-  $("#reportLink").href = `/api/runs/${r.id}/report.md`;
+  $("#reportLink").href = "#";
   const sources = new Set(r.evidence.map((e) => e.citation.source));
   $("#stats").innerHTML = [
     ["Candidates", r.candidates.length], ["Evidence", r.evidence.length],
@@ -220,6 +264,11 @@ async function openDrawer(cid) {
   const voi = rk?.most_uncertain_criterion && crits().find((k) => k.id === rk.most_uncertain_criterion);
   $("#dDecision").innerHTML = (c.pruned ? `<p class="muted">Set aside: ${esc(c.pruned_reason)}</p>` : "") +
     (voi ? `<p><span class="decision ${rk.decision}">${esc(rk.decision.replace("_", " "))}</span> &nbsp;Largest remaining uncertainty: <b>${esc(voi.name)}</b> - the best next analysis or experiment targets this.</p>` : "");
+  const notes = await api(`/api/runs/${state.run.id}/notes`);
+  state.notes = notes.filter((n) => n.candidate_id === cid);
+  const ncount = (kid) => state.notes.filter((n) => n.criterion_id === kid).length;
+  $("#noteCriterion").innerHTML = `<option value="">General</option>` + crits().map((k) => `<option value="${esc(k.id)}">${esc(k.name)}</option>`).join("");
+  state.noteCrit = null; state.replyTo = null;
   $("#dScores").innerHTML = crits().map((k) => {
     const s = c.scores[k.id];
     if (!s) return "";
@@ -228,7 +277,7 @@ async function openDrawer(cid) {
       <div><b>${esc(k.name)}</b>${k.higher_is_worse ? ' <span class="muted">(lower is better)</span>' : ""}
         <div class="scale"><div class="track"></div><span class="r" style="left:${pct(s.low)};width:calc(${pct(s.high)} - ${pct(s.low)})"></span><span class="e" style="left:${pct(s.estimate)}"></span></div>
         <div class="levels">${k.levels.map((l) => `<span>${esc(l)}</span>`).join("")}</div></div>
-      <div style="text-align:right"><div class="cell-label">${esc(s.label)}</div><div class="cell-num">${s.estimate.toFixed(1)} (${s.low.toFixed(1)}–${s.high.toFixed(1)})</div><div class="cell-num">${f} for · ${a} against</div></div>
+      <div style="text-align:right"><div class="cell-label">${esc(s.label)}</div><div class="cell-num">${s.estimate.toFixed(1)} (${s.low.toFixed(1)}–${s.high.toFixed(1)})</div><div class="cell-num">${f} for · ${a} against</div><button class="cmt" data-crit="${esc(k.id)}">💬 ${ncount(k.id)}</button></div>
       <div class="rationale">${esc(s.rationale)}</div></div>`;
   }).join("");
   $("#dRisks").innerHTML =
@@ -236,7 +285,13 @@ async function openDrawer(cid) {
     (c.next_experiments.length ? `<h3>Suggested next experiments</h3><ul>${c.next_experiments.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
   renderEvidence();
   $("#dTrace").innerHTML = drawerData.trace.map((s) => `<li class="${esc(s.kind)}"><span class="k">${esc(s.kind)}</span>${esc(s.title)}${s.evidence_ids.length ? ` <span class="pill">${s.evidence_ids.length} ev</span>` : ""}${s.detail && s.kind !== "frame" ? `<div class="d">${esc(s.detail.slice(0, 400))}</div>` : ""}</li>`).join("");
-  await renderNotes();
+  document.querySelectorAll("#dScores .cmt").forEach((b) => (b.onclick = () => {
+    state.noteCrit = state.noteCrit === b.dataset.crit ? null : b.dataset.crit;
+    $("#noteCriterion").value = state.noteCrit || "";
+    renderNotes(false);
+    $("#dNotes").scrollIntoView({ behavior: "smooth" });
+  }));
+  await renderNotes(false);
   $("#drawer").classList.add("open");
   $("#drawer").setAttribute("aria-hidden", "false");
   $("#scrim").hidden = false;
@@ -257,9 +312,27 @@ function renderEvidence() {
   }).join("") || `<li class="muted">No evidence in this view.</li>`;
 }
 
-async function renderNotes() {
-  const notes = (await api(`/api/runs/${state.run.id}/notes`)).filter((n) => n.candidate_id === state.drawerCand);
-  $("#dNotes").innerHTML = notes.map((n) => `<li><div class="who">${esc(n.author)} · ${esc(n.created_at.slice(0, 16).replace("T", " "))}</div>${esc(n.body)}</li>`).join("") || `<li class="muted">No notes yet.</li>`;
+async function renderNotes(refetch = true) {
+  if (refetch) state.notes = (await api(`/api/runs/${state.run.id}/notes`)).filter((n) => n.candidate_id === state.drawerCand);
+  const names = Object.fromEntries(crits().map((k) => [k.id, k.name]));
+  const shown = state.noteCrit ? state.notes.filter((n) => n.criterion_id === state.noteCrit || state.notes.some((p) => p.id === n.parent_id && p.criterion_id === state.noteCrit)) : state.notes;
+  $("#dNoteFilter").innerHTML = state.noteCrit ? `· ${esc(names[state.noteCrit])} <button class="cmt" id="clearCrit">show all</button>` : "";
+  const roots = shown.filter((n) => !n.parent_id || !shown.some((p) => p.id === n.parent_id));
+  const item = (n, reply) => `<li class="${reply ? "reply" : ""}"><div class="who">${esc(n.author)} · ${esc(n.created_at.slice(0, 16).replace("T", " "))}${n.criterion_id ? `<span class="tag">${esc(names[n.criterion_id] || n.criterion_id)}</span>` : ""}</div>${esc(n.body)}
+    ${canEdit() && !reply ? `<div><button class="reply-btn" data-id="${esc(n.id)}">Reply</button></div>` : ""}</li>`;
+  $("#dNotes").innerHTML = roots.map((r) => item(r, false) + shown.filter((n) => n.parent_id === r.id).map((n) => item(n, true)).join("")).join("") || `<li class="muted">No discussion yet.</li>`;
+  document.querySelectorAll("#dNotes .reply-btn").forEach((b) => (b.onclick = () => {
+    state.replyTo = b.dataset.id;
+    const parent = state.notes.find((n) => n.id === b.dataset.id);
+    $("#replyTo").hidden = false;
+    $("#replyTo").innerHTML = `Replying to ${esc(parent.author)} <button class="cmt" id="cancelReply">cancel</button>`;
+    $("#cancelReply").onclick = () => { state.replyTo = null; $("#replyTo").hidden = true; };
+    $("#noteCriterion").value = parent.criterion_id || "";
+    $("#noteBody").focus();
+  }));
+  document.querySelectorAll("#dScores .cmt").forEach((b) => (b.textContent = `💬 ${state.notes.filter((n) => n.criterion_id === b.dataset.crit).length}`));
+  const clear = $("#clearCrit");
+  if (clear) clear.onclick = () => { state.noteCrit = null; renderNotes(false); };
 }
 
 async function addNote(e) {
@@ -268,11 +341,12 @@ async function addNote(e) {
   if (!body) return;
   const author = $("#noteAuthor").value.trim() || "anonymous";
   localStorage.setItem("parallax.author", author);
-  await api(`/api/runs/${state.run.id}/notes`, {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ body, author, candidate_id: state.drawerCand }),
+  await post(`/api/runs/${state.run.id}/notes`, {
+    body, author, candidate_id: state.drawerCand,
+    criterion_id: $("#noteCriterion").value || null, parent_id: state.replyTo,
   });
   $("#noteBody").value = "";
+  state.replyTo = null; $("#replyTo").hidden = true;
   renderNotes();
 }
 
@@ -285,6 +359,70 @@ function closeDrawer() {
 function showTab(name) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
   document.querySelectorAll(".panel").forEach((p) => (p.hidden = p.id !== `tab-${name}`));
+}
+
+// ------------------------------------------------------------------ memo export (works with auth)
+async function openMemo(e) {
+  e.preventDefault();
+  const md = await api(`/api/runs/${state.run.id}/report.md`);
+  const url = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: `parallax-v${state.run.version}.md` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+// ------------------------------------------------------------------ what-if
+function initWhatIf() {
+  state.weights = Object.fromEntries(crits().map((k) => [k.id, k.weight]));
+  $("#wiK").value = state.run.config.shortlist_size;
+  $("#wiMsg").textContent = "";
+  $("#sliders").innerHTML = crits().map((k) => `<label>${esc(k.name)}${k.higher_is_worse ? " ↓" : ""} <span class="val" id="wv-${esc(k.id)}">${k.weight.toFixed(2)}</span>
+    <input type="range" min="0" max="3" step="0.25" value="${k.weight}" data-id="${esc(k.id)}" /></label>`).join("");
+  document.querySelectorAll("#sliders input").forEach((s) => (s.oninput = () => {
+    state.weights[s.dataset.id] = parseFloat(s.value);
+    $(`#wv-${CSS.escape(s.dataset.id)}`).textContent = parseFloat(s.value).toFixed(2);
+    runWhatIfSoon();
+  }));
+  if (state.run.status === "complete") runWhatIf();
+}
+const runWhatIfSoon = debounce(() => runWhatIf(), 200);
+async function runWhatIf() {
+  if (state.run.status !== "complete") return;
+  try {
+    const res = await post(`/api/runs/${state.run.id}/whatif`, { weights: state.weights, shortlist_size: parseInt($("#wiK").value, 10) || null });
+    $("#wiMsg").textContent = "";
+    const mv = (c) => c == null ? "–" : c > 0 ? `<span class="up">▲ ${c}</span>` : c < 0 ? `<span class="down">▼ ${-c}</span>` : "–";
+    $("#wiTable").innerHTML = `<thead><tr><th>#</th><th>Candidate</th><th>Was</th><th>Move</th><th>Score</th><th>P(shortlist)</th><th>Decision</th></tr></thead><tbody>` +
+      res.rows.map((r) => `<tr><td><span class="rank">${r.rank}</span></td><td class="cname">${esc(cand(r.candidate_id).name)}</td><td>${r.base_rank ?? "–"}</td><td>${mv(r.change)}</td>
+        <td><div class="cell-label">${r.score.toFixed(1)}</div><div class="cell-num">${r.score_low.toFixed(1)}–${r.score_high.toFixed(1)}</div></td>
+        <td><div class="prob">${Math.round(r.p_top_k * 100)}%<div class="bar"><i style="width:${r.p_top_k * 100}%"></i></div></div>${r.base_p_top_k != null ? `<div class="cell-num">was ${Math.round(r.base_p_top_k * 100)}%</div>` : ""}</td>
+        <td><span class="decision ${esc(r.decision)}">${esc(r.decision.replace("_", " "))}</span></td></tr>`).join("") + "</tbody>";
+  } catch (e) { $("#wiMsg").textContent = e.message; }
+}
+async function saveWhatIf() {
+  const res = await post(`/api/runs/${state.run.id}/whatif/save`, { weights: state.weights, shortlist_size: parseInt($("#wiK").value, 10) || null });
+  await loadProject($("#projectSelect").value, res.id);
+  showTab("ranking");
+}
+
+// ------------------------------------------------------------------ knowledge
+async function renderKnowledge() {
+  const q = $("#kbSearch").value;
+  const rows = await api(`/api/knowledge?q=${encodeURIComponent(q)}`);
+  $("#kbTable").innerHTML = `<thead><tr><th>Entity</th><th>Evidence</th><th>For / against</th><th>Runs</th></tr></thead><tbody>` +
+    (rows.map((e) => { const tot = Math.max(e.supporting + e.conflicting, 1); return `<tr data-key="${esc(e.key)}"><td class="cname">${esc(e.name)}</td><td>${e.evidence_count}</td>
+      <td><div class="cell-num">${e.supporting} / ${e.conflicting}</div><div class="forvs"><span class="f" style="width:${(e.supporting / tot) * 100}%"></span><span class="a" style="width:${(e.conflicting / tot) * 100}%"></span></div></td><td>${e.runs}</td></tr>`; }).join("") ||
+      `<tr><td class="muted" colspan="4">Nothing yet: knowledge accumulates as runs complete.</td></tr>`) + "</tbody>";
+  document.querySelectorAll("#kbTable tbody tr[data-key]").forEach((tr) => (tr.onclick = async () => {
+    document.querySelectorAll("#kbTable tr").forEach((x) => x.classList.toggle("sel", x === tr));
+    const ev = await api(`/api/knowledge/${encodeURIComponent(tr.dataset.key)}`);
+    $("#kbDetail").innerHTML = `<h3>${esc(tr.querySelector(".cname").textContent)} · ${ev.length} items</h3><ul class="evidence">` + ev.map((e) => {
+      const link = e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.identifier || e.source)}</a>` : esc(e.identifier || e.source);
+      return `<li class="${esc(e.stance)}"><div>${esc(e.claim)}</div><div class="meta"><span>${esc(e.stance)} · ${(+e.strength).toFixed(2)}</span><span>${esc(e.source)} ${link}${e.year ? ` · ${e.year}` : ""}</span>${e.illustrative ? "<span>illustrative</span>" : ""}</div></li>`;
+    }).join("") + "</ul>";
+  }));
 }
 
 init().catch((err) => { $("#title").textContent = "Failed to load workspace"; $("#prompt").textContent = err.message; });

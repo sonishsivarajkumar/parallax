@@ -17,7 +17,9 @@
     <select id="versionSelect" aria-label="Version"></select>
     <span id="illustrative" class="badge warn" hidden>Illustrative data</span>
     <div class="spacer"></div>
+    <span id="who" class="muted"></span>
     <a id="reportLink" class="btn ghost" target="_blank" rel="noopener">Export memo</a>
+    <button id="signOut" class="btn ghost" hidden>Sign out</button>
   </header>
 
   <main>
@@ -33,7 +35,9 @@
     <nav class="tabs" role="tablist">
       <button class="tab active" data-tab="ranking">Ranking</button>
       <button class="tab" data-tab="compare">Compare <span id="cmpCount" class="pill"></span></button>
+      <button class="tab" data-tab="whatif">What-if</button>
       <button class="tab" data-tab="versions">Versions</button>
+      <button class="tab" data-tab="knowledge">Knowledge</button>
       <button class="tab" data-tab="method">Method</button>
     </nav>
 
@@ -57,6 +61,31 @@
     <section id="tab-versions" class="panel" hidden>
       <div class="toolbar"><label>Compare against <select id="baseVersion"></select></label></div>
       <div class="table-wrap"><table id="diffTable"></table></div>
+    </section>
+
+    <section id="tab-whatif" class="panel" hidden>
+      <p class="muted">Change how much each criterion matters. The ranking is recomputed from the same evidence and score ranges (no new searches).</p>
+      <div class="whatif">
+        <div id="sliders" class="sliders"></div>
+        <div>
+          <div class="toolbar">
+            <label>Shortlist size <input id="wiK" type="number" min="1" max="50" style="width:70px" /></label>
+            <button class="btn ghost" id="wiReset">Reset</button>
+            <button class="btn" id="wiSave" data-needs="editor">Save as new version</button>
+            <span id="wiMsg" class="muted"></span>
+          </div>
+          <div class="table-wrap"><table id="wiTable"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-knowledge" class="panel" hidden>
+      <p class="muted">Everything this workspace has learned, accumulated across all questions and versions. Runs that include the <code>knowledge</code> source reuse it.</p>
+      <div class="toolbar"><input id="kbSearch" type="search" placeholder="Search entities..." /></div>
+      <div class="kb">
+        <div class="table-wrap"><table id="kbTable"></table></div>
+        <div id="kbDetail"><p class="muted">Select an entity.</p></div>
+      </div>
     </section>
 
     <section id="tab-method" class="panel" hidden>
@@ -85,16 +114,30 @@
       <div id="dRisks"></div>
       <h3>Reasoning trace</h3>
       <ol id="dTrace" class="trace"></ol>
-      <h3>Team notes</h3>
+      <h3>Discussion <span id="dNoteFilter" class="muted"></span></h3>
       <ul id="dNotes" class="notes"></ul>
-      <form id="noteForm" class="note-form">
-        <input id="noteAuthor" placeholder="Your name" />
+      <form id="noteForm" class="note-form" data-needs="editor">
+        <div id="replyTo" class="muted" hidden></div>
+        <div class="row">
+          <input id="noteAuthor" placeholder="Your name" />
+          <select id="noteCriterion" aria-label="About criterion"></select>
+        </div>
         <textarea id="noteBody" placeholder="Add a note, challenge or context..." rows="3"></textarea>
-        <button class="btn" type="submit">Add note</button>
+        <button class="btn" type="submit">Post</button>
       </form>
     </div>
   </aside>
   <div id="scrim" class="scrim" hidden></div>
+
+  <dialog id="login">
+    <form id="loginForm" method="dialog">
+      <h2>Sign in</h2>
+      <p class="muted">This workspace requires an API token. Ask an admin to run <code>parallax users add NAME</code>.</p>
+      <input id="tokenInput" type="password" placeholder="plx_..." autocomplete="off" required />
+      <p id="loginErr" class="err"></p>
+      <button class="btn" type="submit">Sign in</button>
+    </form>
+  </dialog>
 
   <script type="module" src="/static/app.js"></script>
 </body>
