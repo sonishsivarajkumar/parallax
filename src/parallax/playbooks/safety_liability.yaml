@@ -1,0 +1,29 @@
+name: safety_liability
+title: Safety & off-target risk triage
+summary: Which predicted liabilities warrant experimental validation?
+audience: Safety, Toxicology
+criteria:
+  - id: plausibility
+    name: Mechanistic plausibility of harm
+    description: Is there a credible biological route from the drug/target to this liability?
+    weight: 1.5
+    levels: [Implausible, Possible, Plausible, Demonstrated]
+    search_hints: [mechanism toxicity, off-target]
+  - id: severity
+    name: Clinical severity if realised
+    description: Consequence for patients if the liability manifests.
+    weight: 1.5
+    levels: [Minor, Moderate, Serious, Life-threatening]
+    search_hints: [adverse event serious, fatal]
+  - id: human_relevance
+    name: Human relevance
+    description: Human genetic, expression or clinical evidence (vs animal-only signals).
+    weight: 1.0
+    levels: [Animal only, Indirect, Supportive, Direct human evidence]
+    search_hints: [human genetic variant, tissue expression human]
+  - id: precedent
+    name: Class precedent
+    description: Has this liability appeared with other drugs of the same class or target?
+    weight: 1.0
+    levels: [None, Isolated reports, Recurrent, Class effect]
+    search_hints: [class effect, withdrawn safety]

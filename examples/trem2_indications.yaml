@@ -1,0 +1,23 @@
+# Indication selection for a TREM2 agonist, candidates enumerated from Open Targets.
+playbook: indication_selection
+focus: TREM2
+title: Where could a TREM2 agonist antibody have the strongest therapeutic potential?
+prompt: >
+  We have a TREM2 agonist antibody with good CNS exposure. Beyond Alzheimer disease,
+  which indications offer the strongest, most differentiated opportunity given disease
+  biology, human genetics, competition and feasibility?
+constraints:
+  - Antibody modality, IV dosing
+  - Must have a measurable biomarker of microglial engagement
+prior_hypotheses:
+  - Alzheimer disease
+generators:
+  - kind: opentargets.diseases_for_target
+    query: TREM2
+    limit: 8
+max_candidates: 10
+run:
+  depth_budget: 6
+  shortlist_size: 4
+  docs_per_query: 4
+  sources: [europepmc, clinicaltrials, opentargets, gnomad]

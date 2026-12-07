@@ -1,0 +1,10 @@
+services:
+  parallax:
+    build: .
+    ports: ["8765:8765"]
+    volumes: ["./data:/home/parallax/data"]
+    environment:
+      # offline | claude | bedrock | vertex  (see docs/deployment.md)
+      PARALLAX_LLM: ${PARALLAX_LLM:-offline}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      NCBI_API_KEY: ${NCBI_API_KEY:-}

@@ -1,0 +1,35 @@
+name: portfolio_strategy
+title: Portfolio strategy
+summary: Which opportunities deserve additional investment?
+audience: Portfolio, R&D leadership
+criteria:
+  - id: pts
+    name: Probability of technical success
+    description: Likelihood of reaching proof of concept given biology, modality and precedent.
+    weight: 1.5
+    levels: [Low, Moderate, Good, High]
+    search_hints: [phase 2 success, proof of concept]
+  - id: unmet_need
+    name: Unmet need
+    description: Severity and lack of alternatives for patients.
+    weight: 1.25
+    levels: [Low, Moderate, High, Critical]
+    search_hints: [unmet need standard of care]
+  - id: value
+    name: Commercial value
+    description: Market size, pricing and payer dynamics.
+    weight: 1.0
+    levels: [Small, Moderate, Large, Blockbuster]
+    search_hints: [market prevalence]
+  - id: cost_to_poc
+    name: Time & cost to PoC
+    description: Higher = slower and more expensive.
+    weight: 1.0
+    higher_is_worse: true
+    levels: [Fast, Moderate, Slow, Very slow]
+    search_hints: [trial duration endpoint]
+  - id: fit
+    name: Strategic fit
+    description: Alignment with existing capabilities, platforms and therapeutic areas.
+    weight: 0.75
+    levels: [Poor, Partial, Good, Core]

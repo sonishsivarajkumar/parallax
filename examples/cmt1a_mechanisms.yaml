@@ -1,0 +1,33 @@
+# Mechanism & target prioritisation that combines public evidence with the team's own
+# (here: SYNTHETIC, illustrative) differential-expression results. Internal files are read
+# locally and only the snippets the engine selects are ever placed in prompts.
+playbook: target_prioritization
+focus: Charcot-Marie-Tooth type 1A
+title: Which mechanisms are most worth targeting to reduce PMP22-driven demyelination?
+prompt: >
+  CMT1A is caused by PMP22 duplication. Using our time-series RNA-seq from disease models
+  together with public pathway, genetics and pharmacology evidence, which targets or
+  mechanisms should we prioritise for compound screening?
+constraints:
+  - Small molecules or ASOs only
+  - Must be testable in our C3-PMP22 mouse model within 6 months
+prior_hypotheses:
+  - PMP22
+seed_candidates:
+  - HDAC6
+  - NRG1
+  - SREBF2
+  - ATF4
+  - LPAR1
+  - P2RX7
+internal_data:
+  - name: c3_pmp22_rnaseq
+    path: data/synthetic_deg.csv
+    kind: deg
+    description: "SYNTHETIC illustrative DE table (disease vs control sciatic nerve)."
+criteria_overrides:
+  novelty: {weight: 1.0}
+run:
+  depth_budget: 12
+  shortlist_size: 3
+  sources: [europepmc, opentargets, gnomad]   # "internal" is added automatically

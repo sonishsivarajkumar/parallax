@@ -1,0 +1,29 @@
+name: clinical_strategy
+title: Clinical strategy - subgroups & biomarkers
+summary: Which patient subgroups and biomarkers should anchor this trial?
+audience: Clinical, Translational
+criteria:
+  - id: rationale
+    name: Biological rationale
+    description: Strength of evidence that this subgroup / biomarker enriches for response.
+    weight: 1.5
+    levels: [Speculative, Plausible, Supported, Validated]
+    search_hints: [predictive biomarker response, subgroup analysis]
+  - id: measurability
+    name: Measurability
+    description: Is there a robust, available assay (ideally companion-diagnostic ready)?
+    weight: 1.0
+    levels: [No assay, Research assay, Clinical assay, Approved CDx]
+    search_hints: [assay diagnostic]
+  - id: prevalence
+    name: Addressable prevalence
+    description: Fraction of the indication population the subgroup represents.
+    weight: 1.0
+    levels: [Ultra-rare, Small, Moderate, Large]
+    search_hints: [prevalence frequency]
+  - id: precedent
+    name: Clinical & regulatory precedent
+    description: Prior trials or approvals that used this selection strategy successfully.
+    weight: 1.0
+    levels: [None, Exploratory, Supportive, Approved precedent]
+    search_hints: [biomarker-selected trial, approval]

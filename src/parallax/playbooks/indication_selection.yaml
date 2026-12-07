@@ -1,0 +1,35 @@
+name: indication_selection
+title: Indication selection
+summary: Where does this modality / asset have the strongest therapeutic potential?
+audience: Research, Strategy
+criteria:
+  - id: unmet_need
+    name: Disease severity & unmet need
+    description: Mortality, morbidity and the absence of effective disease-modifying therapy.
+    weight: 1.5
+    levels: [Mild, Moderate, Severe, Critical]
+    search_hints: [survival prognosis, standard of care unmet need]
+  - id: biology
+    name: Disease biology & genetic validation
+    description: Strength of causal evidence linking the mechanism to this disease (human genetics > animal models).
+    weight: 1.5
+    levels: [Speculative, Plausible, Supported, Robust]
+    search_hints: [genetic association, mechanism pathogenesis, mouse model rescue]
+  - id: landscape
+    name: Competitive whitespace
+    description: High = few or no competitors in clinic; low = crowded with late-stage programs.
+    weight: 1.0
+    levels: [Crowded, Several competitors, Single competitor, True whitespace]
+    search_hints: [phase 2 trial, phase 3 trial]
+  - id: feasibility
+    name: Delivery & clinical feasibility
+    description: Can the modality reach the target tissue; are endpoints, biomarkers and patients accessible?
+    weight: 1.0
+    levels: [Blocked, Difficult, Feasible, Straightforward]
+    search_hints: [delivery tissue, clinical endpoint biomarker]
+  - id: differentiation
+    name: Differentiated advantage
+    description: Would this approach be meaningfully better than alternatives (efficacy, durability, convenience)?
+    weight: 1.0
+    levels: [None, Marginal, Clear, Transformative]
+    search_hints: [compared with standard therapy, durable response]

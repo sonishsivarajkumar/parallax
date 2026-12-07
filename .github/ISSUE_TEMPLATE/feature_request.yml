@@ -1,0 +1,11 @@
+name: Feature / connector / playbook request
+description: Suggest a new capability, evidence source or decision playbook
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: Decision or workflow this helps with }
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes: { label: Proposal }

@@ -1,0 +1,31 @@
+name: due_diligence
+title: Scientific due diligence
+summary: Does the scientific case for this asset hold up under scrutiny?
+audience: Search & Evaluation, BD
+criteria:
+  - id: evidence_quality
+    name: Quality of core evidence
+    description: Rigor, independence and reproducibility of the data behind the key claims.
+    weight: 1.5
+    levels: [Weak, Mixed, Solid, Compelling]
+    search_hints: [replication independent, randomized]
+  - id: translational_risk
+    name: Translational risk
+    description: Gaps between model systems and patients.
+    weight: 1.25
+    higher_is_worse: true
+    levels: [Low, Moderate, High, Very high]
+    search_hints: [failed to translate, species difference]
+  - id: differentiation
+    name: Differentiation vs competitors
+    description: Advantage over the best competing assets.
+    weight: 1.0
+    levels: [Me-too, Incremental, Differentiated, First/best-in-class]
+    search_hints: [compared, competitor]
+  - id: safety
+    name: Safety signal
+    description: Known or likely safety issues for the asset or mechanism.
+    weight: 1.0
+    higher_is_worse: true
+    levels: [Clean, Monitorable, Concerning, Severe]
+    search_hints: [adverse events safety]

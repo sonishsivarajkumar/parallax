@@ -1,0 +1,8 @@
+gene,log2_fold_change,padj,timepoint,note
+PMP22,1.42,1e-12,P21,SYNTHETIC: upregulated as expected from duplication; significant
+SREBF2,-0.91,3e-05,P21,SYNTHETIC: cholesterol biosynthesis program reduced; significant
+ATF4,0.77,0.002,P60,SYNTHETIC: integrated stress response induced; significant
+HDAC6,0.35,0.21,P60,SYNTHETIC: no significant change
+NRG1,-0.48,0.04,P21,SYNTHETIC: modest reduction in axonal signal
+P2RX7,0.66,0.008,P60,SYNTHETIC: purinergic signalling increased; significant
+LPAR1,0.12,0.74,P60,SYNTHETIC: not significant

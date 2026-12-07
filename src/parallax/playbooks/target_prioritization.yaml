@@ -1,0 +1,36 @@
+name: target_prioritization
+title: Mechanistic elucidation & target prioritisation
+summary: Which targets or mechanisms are most worth pursuing?
+audience: Research, Discovery
+criteria:
+  - id: genetics
+    name: Human genetic support
+    description: Germline / somatic association, Mendelian evidence, eQTL/pQTL colocalisation.
+    weight: 1.5
+    levels: [None, Weak, Moderate, Strong]
+    search_hints: [genetic association GWAS, loss-of-function variants]
+  - id: mechanism
+    name: Mechanistic plausibility
+    description: Coherence of pathway evidence linking target modulation to the disease phenotype.
+    weight: 1.25
+    levels: [Speculative, Plausible, Supported, Established]
+    search_hints: [signaling pathway mechanism, knockdown phenotype]
+  - id: tractability
+    name: Tractability
+    description: Chemistry / biologic / oligo tractability, available tool compounds, structural data.
+    weight: 1.0
+    levels: [Intractable, Challenging, Tractable, Clinically precedented]
+    search_hints: [inhibitor small molecule, antibody]
+  - id: safety
+    name: On-target safety liability
+    description: Expected toxicity of modulating the target (essential genes, LoF intolerance, known AEs).
+    weight: 1.25
+    higher_is_worse: true
+    levels: [Minimal, Manageable, Concerning, Prohibitive]
+    search_hints: [toxicity adverse knockout lethal]
+  - id: novelty
+    name: Novelty & whitespace
+    description: High when the target is under-explored for this indication.
+    weight: 0.75
+    levels: [Crowded, Active, Emerging, Unexplored]
+    search_hints: [clinical trial]

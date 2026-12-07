@@ -1,0 +1,17 @@
+name: Bug report
+description: Something is broken
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: Include the command and the output. }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What did you expect }
+  - type: input
+    id: version
+    attributes: { label: parallax version, placeholder: "parallax version" }
+  - type: dropdown
+    id: llm
+    attributes: { label: LLM provider, options: [offline, claude, bedrock, vertex, other] }
